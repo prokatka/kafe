@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>NightFlow — Караоке-бар</title>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --primary: #3b82f6; --success: #22c55e;
+      --warning: #f59e0b; --danger: #ef4444; --text: #f1f5f9; --muted: #94a3b8; --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 80px;
+    }
+    header {
+      background: linear-gradient(135deg, #1e3a5f, #0f172a);
+      padding: 14px 18px; position: sticky; top: 0; z-index: 100;
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 { font-size: 1.2rem; font-weight: 700; }
+    header p { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+    .tabs {
+      display: flex; overflow-x: auto; background: var(--card);
+      border-bottom: 1px solid var(--border); position: sticky; top: 56px; z-index: 99;
+    }
+    .tab {
+      flex: 1; min-width: 64px; padding: 10px 6px; text-align: center;
+      font-size: 0.7rem; color: var(--muted); border: none; background: none; cursor: pointer;
+    }
+    .tab.active { color: var(--primary); border-bottom: 2px solid var(--primary); font-weight: 600; }
+    .tab span { display: block; font-size: 1.15rem; margin-bottom: 2px; }
+    .content { padding: 14px; max-width: 640px; margin: 0 auto; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .card {
+      background: var(--card); border-radius: 12px; padding: 14px;
+      margin-bottom: 12px; border: 1px solid var(--border);
+    }
+    .card h3 { font-size: 0.9rem; margin-bottom: 10px; color: var(--muted); }
+    .btn {
+      display: block; width: 100%; padding: 13px; border: none; border-radius: 10px;
+      font-size: 0.95rem; font-weight: 600; cursor: pointer; margin-top: 8px;
+    }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-success { background: var(--success); color: white; }
+    .btn-warning { background: var(--warning); color: #111; }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn:disabled { opacity: 0.5; }
+    input, select, textarea {
+      width: 100%; padding: 11px; border-radius: 8px; border: 1px solid var(--border);
+      background: #0f172a; color: var(--text); font-size: 1rem; margin-bottom: 8px;
+    }
+    label { font-size: 0.78rem; color: var(--muted); display: block; margin-bottom: 4px; }
+    .item-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .item-row:last-child { border-bottom: none; }
+    .item-name { font-weight: 500; font-size: 0.95rem; }
+    .item-meta { font-size: 0.78rem; color: var(--muted); }
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .stat {
+      background: var(--card); border-radius: 10px; padding: 12px; text-align: center;
+      border: 1px solid var(--border);
+    }
+    .stat .value { font-size: 1.25rem; font-weight: 700; }
+    .stat .label { font-size: 0.72rem; color: var(--muted); margin-top: 3px; }
+    .ing-list { margin: 8px 0; }
+    .ing-item { display: flex; gap: 8px; margin-bottom: 6px; align-items: center; }
+    .ing-item input, .ing-item select { margin: 0; }
+    .ing-item button {
+      background: var(--danger); color: white; border: none; border-radius: 6px;
+      width: 36px; height: 36px; font-size: 1.1rem; flex-shrink: 0;
+    }
+    .toast {
+      position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%);
+      background: #166534; color: white; padding: 12px 18px; border-radius: 10px;
+      font-size: 0.88rem; z-index: 200; display: none; max-width: 90%; text-align: center;
+    }
+    .toast.show { display: block; }
+    .toast.error { background: #991b1b; }
+    .empty { text-align: center; color: var(--muted); padding: 24px 10px; font-size: 0.9rem; }
+    .ocr-preview {
+      max-width: 100%; border-radius: 8px; margin: 8px 0; border: 1px solid var(--border);
+    }
+    .progress {
+      height: 6px; background: var(--border); border-radius: 3px; margin: 10px 0; overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%; background: var(--primary); width: 0%; transition: width 0.3s;
+    }
+    .ocr-status { font-size: 0.85rem; color: var(--muted); margin: 6px 0; }
+    .recognized-item {
+      background: #0f172a; border-radius: 8px; padding: 10px; margin-bottom: 8px;
+      border: 1px solid var(--border);
+    }
+    .recognized-item input { margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>NightFlow</h1>
+    <p>Караоке-бар · Склад · Производство · Сканер</p>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" data-page="home"><span>🏠</span>Главная</button>
+    <button class="tab" data-page="receipt"><span>📥</span>Приход</button>
+    <button class="tab" data-page="scan"><span>📷</span>Сканер</button>
+    <button class="tab" data-page="transfer"><span>🏭</span>В пр-во</button>
+    <button class="tab" data-page="recipes"><span>📋</span>Техкарты</button>
+    <button class="tab" data-page="sell"><span>💰</span>Продажа</button>
+    <button class="tab" data-page="stock"><span>📦</span>Остатки</button>
+    <button class="tab" data-page="sync"><span>☁️</span>GitHub</button>
+  </div>
+
+  <div class="content">
+    <div id="home" class="page active">
+      <div class="stat-grid">
+        <div class="stat"><div class="value" id="stat-revenue">0</div><div class="label">Выручка ₽</div></div>
+        <div class="stat"><div class="value" id="stat-margin">0</div><div class="label">Маржа ₽</div></div>
+        <div class="stat"><div class="value" id="stat-wh">0</div><div class="label">На складе</div></div>
+        <div class="stat"><div class="value" id="stat-prod">0</div><div class="label">На производстве</div></div>
+      </div>
+      <div class="card">
+        <h3>Быстрые действия</h3>
+        <button class="btn btn-primary" onclick="showPage('scan')">📷 Сканер накладной / чека</button>
+        <button class="btn btn-success" onclick="showPage('receipt')">📥 Приход вручную</button>
+        <button class="btn btn-warning" onclick="showPage('transfer')">🏭 В производство</button>
+        <button class="btn btn-outline" onclick="showPage('sell')">💰 Продать</button>
+      </div>
+      <div class="card">
+        <h3>Последние продажи</h3>
+        <div id="recent-sales"></div>
+      </div>
+    </div>
+
+    <div id="receipt" class="page">
+      <div class="card">
+        <h3>Приход на склад</h3>
+        <label>Поставщик</label>
+        <input id="rec-supplier" placeholder="ООО Поставщик" />
+        <label>Номер документа</label>
+        <input id="rec-doc" placeholder="ТН-12345" />
+        <label>Позиции (название; кол-во; цена)</label>
+        <textarea id="rec-items" rows="6" placeholder="Водка Белуга 0.5л; 12; 890
+Виски Jameson 0.7л; 6; 2150"></textarea>
+        <button class="btn btn-success" onclick="doReceipt()">Оприходовать на склад</button>
+      </div>
+    </div>
+
+    <div id="scan" class="page">
+      <div class="card">
+        <h3>📷 Сканер накладных и чеков</h3>
+        <p style="font-size:0.82rem;color:var(--muted);margin-bottom:12px">
+          Сфотографируйте или загрузите фото накладной / чека. Программа распознает позиции и предложит поставить их на приход.
+        </p>
+        <label>Фото документа</label>
+        <input type="file" id="scan-file" accept="image/*" capture="environment" />
+        <div id="scan-preview-wrap" style="display:none">
+          <img id="scan-preview" class="ocr-preview" alt="preview" />
+        </div>
+        <div class="progress" id="ocr-progress" style="display:none">
+          <div class="progress-bar" id="ocr-bar"></div>
+        </div>
+        <div class="ocr-status" id="ocr-status"></div>
+        <button class="btn btn-primary" id="btn-ocr" onclick="startOCR()" disabled>Распознать документ</button>
+        <button class="btn btn-outline" onclick="loadDemoScan()" style="margin-top:8px">Демо (без фото)</button>
+      </div>
+      <div class="card" id="scan-results" style="display:none">
+        <h3>Распознанные позиции</h3>
+        <div id="recognized-list"></div>
+        <label>Поставщик</label>
+        <input id="scan-supplier" placeholder="Поставщик" />
+        <label>Номер документа</label>
+        <input id="scan-doc" placeholder="Номер" />
+        <button class="btn btn-success" onclick="confirmScanReceipt()">✅ Поставить на приход</button>
+      </div>
+    </div>
+
+    <div id="transfer" class="page">
+      <div class="card">
+        <h3>Склад → Производство</h3>
+        <p style="font-size:0.82rem;color:var(--muted);margin-bottom:12px">
+          Переместите материалы, которые пойдут в коктейли и блюда.
+        </p>
+        <div id="transfer-list"></div>
+        <button class="btn btn-warning" onclick="doTransfer()">Переместить выбранное</button>
+      </div>
+    </div>
+
+    <div id="recipes" class="page">
+      <div class="card">
+        <h3>Создать техкарту</h3>
+        <label>Код</label>
+        <input id="rcp-code" placeholder="COCK_MOJITO" />
+        <label>Название</label>
+        <input id="rcp-name" placeholder="Мохито" />
+        <label>Цена продажи ₽</label>
+        <input id="rcp-price" type="number" placeholder="550" />
+        <label>Категория</label>
+        <select id="rcp-cat">
+          <option value="коктейль">Коктейль</option>
+          <option value="алкоголь">Алкоголь</option>
+          <option value="кухня">Кухня</option>
+          <option value="прочее">Прочее</option>
+        </select>
+        <label>Ингредиенты</label>
+        <div id="rcp-ings" class="ing-list"></div>
+        <button class="btn btn-outline" onclick="addIngRow()">+ Ингредиент</button>
+        <button class="btn btn-success" onclick="createRecipe()">Сохранить техкарту</button>
+      </div>
+      <div class="card">
+        <h3>Список техкарт</h3>
+        <div id="recipes-list"></div>
+      </div>
+    </div>
+
+    <div id="sell" class="page">
+      <div class="card">
+        <h3>Продажа по техкарте</h3>
+        <label>Техкарта</label>
+        <select id="sell-recipe"></select>
+        <label>Количество</label>
+        <input id="sell-qty" type="number" value="1" min="1" />
+        <label>Зал / комната</label>
+        <input id="sell-room" value="Зал" />
+        <button class="btn btn-success" onclick="doSell()">Продать (списать с производства)</button>
+      </div>
+    </div>
+
+    <div id="stock" class="page">
+      <div class="card"><h3>Склад</h3><div id="stock-warehouse"></div></div>
+      <div class="card"><h3>Производство</h3><div id="stock-production"></div></div>
+    </div>
+
+    <div id="sync" class="page">
+      <div class="card">
+        <h3>☁️ База данных через GitHub</h3>
+        <p style="font-size:0.82rem;color:var(--muted);margin-bottom:12px">
+          Данные хранятся в вашем репозитории GitHub. База доступна с любого устройства.
+        </p>
+        <label>GitHub Username</label>
+        <input id="gh-user" placeholder="your-username" />
+        <label>Название репозитория</label>
+        <input id="gh-repo" placeholder="nightflow-data" />
+        <label>Personal Access Token (repo)</label>
+        <input id="gh-token" type="password" placeholder="ghp_xxxxxxxxxxxx" />
+        <label>Файл данных в репозитории</label>
+        <input id="gh-path" value="data/nightflow.json" />
+        <button class="btn btn-primary" onclick="githubPull()">⬇️ Загрузить из GitHub</button>
+        <button class="btn btn-success" onclick="githubPush()">⬆️ Сохранить в GitHub</button>
+      </div>
+      <div class="card">
+        <h3>Локальный обмен</h3>
+        <button class="btn btn-outline" onclick="exportData()">📥 Скачать базу (JSON)</button>
+        <button class="btn btn-outline" onclick="document.getElementById('import-file').click()">📤 Загрузить базу из файла</button>
+        <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)" />
+      </div>
+      <div class="card">
+        <h3>Как настроить GitHub</h3>
+        <ol style="font-size:0.82rem;color:var(--muted);padding-left:18px;line-height:1.6">
+          <li>Создайте репозиторий на GitHub (можно private)</li>
+          <li>Settings → Developer settings → Personal access tokens → Generate new token (classic)</li>
+          <li>Права: <b>repo</b></li>
+          <li>Вставьте username, название репо и токен выше</li>
+          <li>Нажмите «Сохранить в GitHub»</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const DB = { products:{}, stock:{warehouse:{},production:{}}, recipes:{}, sales:[], movements:[] };
+    let recognizedItems = [];
+
+    function load() {
+      try {
+        const raw = localStorage.getItem("nightflow_v04");
+        if (raw) Object.assign(DB, JSON.parse(raw));
+      } catch(e) {}
+      if (Object.keys(DB.products).length === 0) seed();
+      try {
+        const gh = JSON.parse(localStorage.getItem("nightflow_gh") || "{}");
+        if (gh.user) document.getElementById("gh-user").value = gh.user;
+        if (gh.repo) document.getElementById("gh-repo").value = gh.repo;
+        if (gh.path) document.getElementById("gh-path").value = gh.path;
+      } catch(e) {}
+      renderAll();
+    }
+    function save() { localStorage.setItem("nightflow_v04", JSON.stringify(DB)); }
+    function saveGhSettings() {
+      localStorage.setItem("nightflow_gh", JSON.stringify({
+        user: document.getElementById("gh-user").value.trim(),
+        repo: document.getElementById("gh-repo").value.trim(),
+        path: document.getElementById("gh-path").value.trim()
+      }));
+    }
+    function seed() {
+      const items = [
+        {sku:"VODKA_05", name:"Водка 0.5л", unit:"шт", category:"алкоголь", cost:420, qty:24},
+        {sku:"WHISKEY_07", name:"Виски 0.7л", unit:"шт", category:"алкоголь", cost:1850, qty:12},
+        {sku:"JUICE_OR", name:"Сок апельсиновый", unit:"л", category:"продукты", cost:95, qty:20},
+        {sku:"LEMON", name:"Лимон", unit:"шт", category:"продукты", cost:25, qty:50},
+        {sku:"ICE", name:"Лёд", unit:"кг", category:"продукты", cost:15, qty:30},
+        {sku:"SYRUP", name:"Сироп сахарный", unit:"л", category:"продукты", cost:180, qty:5},
+      ];
+      items.forEach(it => {
+        DB.products[it.sku] = {sku:it.sku, name:it.name, unit:it.unit, category:it.category, avg_cost:it.cost, total_value:it.cost*it.qty};
+        DB.stock.warehouse[it.sku] = it.qty;
+        DB.stock.production[it.sku] = 0;
+      });
+      DB.recipes["COCK_OTVERT"] = {
+        code:"COCK_OTVERT", name:"Отвертка", category:"коктейль", selling_price:450,
+        ingredients:[{sku:"VODKA_05",qty:0.05},{sku:"JUICE_OR",qty:0.15},{sku:"ICE",qty:0.1},{sku:"LEMON",qty:0.1}]
+      };
+      DB.recipes["SHOT_VODKA"] = {
+        code:"SHOT_VODKA", name:"Стопка водки", category:"алкоголь", selling_price:250,
+        ingredients:[{sku:"VODKA_05",qty:0.05}]
+      };
+      save();
+    }
+    function toast(msg, isError=false) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.className = "toast show" + (isError ? " error" : "");
+      setTimeout(() => t.classList.remove("show"), 3200);
+    }
+    function showPage(id) {
+      document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+      const tab = document.querySelector(`.tab[data-page="${id}"]`);
+      if (tab) tab.classList.add("active");
+      if (id === "transfer") renderTransfer();
+      if (id === "recipes") { renderRecipes(); if (!document.getElementById("rcp-ings").children.length) addIngRow(); }
+      if (id === "sell") renderSellSelect();
+      if (id === "stock") renderStock();
+      if (id === "home") renderHome();
+    }
+    document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", () => showPage(tab.dataset.page)));
+
+    function genSku(name) {
+      const words = (name.match(/[а-яА-ЯёЁa-zA-Z0-9]+/g) || ["ITEM"]).slice(0,3);
+      let base = words.map(w => w.slice(0,3).toUpperCase()).join("");
+      let sku = base + "_" + (Math.abs(hash(name)) % 1000);
+      let i = 1;
+      while (DB.products[sku]) { sku = base + "_" + (Math.abs(hash(name))%1000) + "_" + i; i++; }
+      return sku;
+    }
+    function hash(s) { let h=0; for(let i=0;i<s.length;i++) h=Math.imul(31,h)+s.charCodeAt(i)|0; return h; }
+    function guessCat(name) {
+      const n = name.toLowerCase();
+      if (/водка|виски|джин|ром|текила|коньяк|ликер|вино|пиво|whiskey|vodka|gin|rum|beer|wine/.test(n)) return "алкоголь";
+      if (/сок|морс|сироп|лимон|лёд|лед|juice|syrup|lemon|ice|мята|сахар/.test(n)) return "продукты";
+      if (/бокал|стакан|трубочк|салфетк|glass|straw/.test(n)) return "расходники";
+      return "прочее";
+    }
+    function ensureProduct(name) {
+      const nl = name.toLowerCase().trim();
+      for (const [sku,p] of Object.entries(DB.products)) {
+        if (p.name.toLowerCase() === nl) return sku;
+        if (nl.includes(p.name.toLowerCase()) || p.name.toLowerCase().includes(nl)) return sku;
+      }
+      const sku = genSku(name);
+      DB.products[sku] = {sku, name, unit:"шт", category:guessCat(name), avg_cost:0, total_value:0};
+      DB.stock.warehouse[sku] = 0;
+      DB.stock.production[sku] = 0;
+      return sku;
+    }
+    function getQty(sku, loc) { return DB.stock[loc][sku] || 0; }
+    function recipeCost(code) {
+      const r = DB.recipes[code];
+      if (!r) return 0;
+      return r.ingredients.reduce((s,i) => s + (DB.products[i.sku]?.avg_cost||0)*i.qty, 0);
+    }
+
+    document.getElementById("scan-file").addEventListener("change", function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      document.getElementById("scan-preview").src = url;
+      document.getElementById("scan-preview-wrap").style.display = "block";
+      document.getElementById("btn-ocr").disabled = false;
+      document.getElementById("ocr-status").textContent = "Фото загружено. Нажмите «Распознать»";
+      document.getElementById("scan-results").style.display = "none";
+    });
+
+    async function startOCR() {
+      const file = document.getElementById("scan-file").files[0];
+      if (!file) return toast("Сначала выберите фото", true);
+      const btn = document.getElementById("btn-ocr");
+      btn.disabled = true;
+      document.getElementById("ocr-progress").style.display = "block";
+      document.getElementById("ocr-bar").style.width = "5%";
+      document.getElementById("ocr-status").textContent = "Загрузка движка OCR...";
+      try {
+        const worker = await Tesseract.createWorker("rus+eng", 1, {
+          logger: m => {
+            if (m.status === "recognizing text") {
+              const p = Math.round((m.progress || 0) * 100);
+              document.getElementById("ocr-bar").style.width = p + "%";
+              document.getElementById("ocr-status").textContent = "Распознавание... " + p + "%";
+            }
+          }
+        });
+        document.getElementById("ocr-status").textContent = "Обработка изображения...";
+        const { data: { text } } = await worker.recognize(file);
+        await worker.terminate();
+        document.getElementById("ocr-bar").style.width = "100%";
+        document.getElementById("ocr-status").textContent = "Готово. Разбираю позиции...";
+        recognizedItems = parseInvoiceText(text);
+        showRecognized(recognizedItems, text);
+      } catch (err) {
+        console.error(err);
+        toast("Ошибка OCR: " + err.message, true);
+        document.getElementById("ocr-status").textContent = "Ошибка: " + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function parseInvoiceText(text) {
+      const lines = text.split(/\n/).map(l => l.trim()).filter(Boolean);
+      const items = [];
+      const skip = /итого|всего|сумма|ндс|поставщик|покупатель|накладная|счет|дата|инн|кпп|банк|подпись|м\.п|директор|бухгалтер|страница/i;
+      for (const line of lines) {
+        if (skip.test(line)) continue;
+        const numbers = line.match(/\d+[.,]?\d*/g);
+        if (!numbers || numbers.length < 2) continue;
+        const nums = numbers.slice(-3).map(n => parseFloat(n.replace(",", ".")));
+        let qty = nums[0], price = nums[1];
+        if (nums.length === 3 && Math.abs(nums[0]*nums[1] - nums[2]) < 2) { qty = nums[0]; price = nums[1]; }
+        let name = line.replace(/[\d.,]+.*$/, "").replace(/[^\w\s\-а-яА-ЯёЁa-zA-Z%№/()]/g, " ").replace(/\s+/g, " ").trim();
+        if (name.length < 3 || qty <= 0 || price <= 0 || qty > 5000) continue;
+        items.push({ name, qty, price, raw: line });
+      }
+      const map = {};
+      items.forEach(it => { const key = it.name.toLowerCase().slice(0,40); if (!map[key]) map[key] = it; });
+      return Object.values(map);
+    }
+
+    function showRecognized(items, rawText) {
+      const box = document.getElementById("recognized-list");
+      document.getElementById("scan-results").style.display = "block";
+      if (!items.length) {
+        box.innerHTML = '<div class="empty">Не удалось выделить позиции.<br>Можно ввести вручную на вкладке «Приход».</div>';
+        return;
+      }
+      box.innerHTML = items.map((it,i) => `
+        <div class="recognized-item" data-idx="${i}">
+          <input class="ri-name" value="${escapeHtml(it.name)}" />
+          <div style="display:flex;gap:8px">
+            <input class="ri-qty" type="number" step="0.01" value="${it.qty}" style="flex:1" placeholder="Кол-во" />
+            <input class="ri-price" type="number" step="0.01" value="${it.price}" style="flex:1" placeholder="Цена" />
+          </div>
+        </div>`).join("");
+    }
+    function escapeHtml(s) {
+      return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+    function loadDemoScan() {
+      recognizedItems = [
+        {name:"Водка Белуга 0.5л", qty:12, price:890},
+        {name:"Виски Jameson 0.7л", qty:6, price:2150},
+        {name:"Джин Beefeater 0.7л", qty:4, price:1680},
+        {name:"Сок Rich Апельсин 1л", qty:24, price:115},
+        {name:"Сироп Monin Ваниль 1л", qty:3, price:620},
+        {name:"Лимон свежий", qty:40, price:28},
+        {name:"Лёд в мешках 5кг", qty:10, price:180},
+      ];
+      document.getElementById("scan-supplier").value = "ООО АлкогольТрейд";
+      document.getElementById("scan-doc").value = "ТН-45821";
+      showRecognized(recognizedItems, "[ДЕМО]");
+      document.getElementById("ocr-status").textContent = "Демо-позиции загружены";
+      toast("Демо-распознавание готово");
+    }
+    function confirmScanReceipt() {
+      const rows = document.querySelectorAll(".recognized-item");
+      const items = [];
+      rows.forEach(row => {
+        const name = row.querySelector(".ri-name").value.trim();
+        const qty = parseFloat(row.querySelector(".ri-qty").value);
+        const price = parseFloat(row.querySelector(".ri-price").value);
+        if (name && qty > 0 && price >= 0) items.push({name, qty, price});
+      });
+      if (!items.length) return toast("Нет позиций", true);
+      const supplier = document.getElementById("scan-supplier").value.trim() || "Поставщик";
+      const doc = document.getElementById("scan-doc").value.trim() || "";
+      let total = 0;
+      items.forEach(it => {
+        const sku = ensureProduct(it.name);
+        const p = DB.products[sku];
+        const oldQty = getQty(sku,"warehouse") + getQty(sku,"production");
+        const oldVal = p.total_value || 0;
+        const newVal = oldVal + it.price * it.qty;
+        const newQty = oldQty + it.qty;
+        p.avg_cost = newQty > 0 ? newVal / newQty : 0;
+        p.total_value = newVal;
+        DB.stock.warehouse[sku] = getQty(sku,"warehouse") + it.qty;
+        total += it.price * it.qty;
+        DB.movements.push({type:"receipt", sku, name:p.name, qty:it.qty, price:it.price, supplier, doc, loc:"warehouse", dt:new Date().toISOString()});
+      });
+      save();
+      toast("Приход: " + total.toFixed(0) + " ₽ · " + items.length + " позиций");
+      document.getElementById("scan-results").style.display = "none";
+      renderHome();
+    }
+
+    function doReceipt() {
+      const supplier = document.getElementById("rec-supplier").value.trim() || "Поставщик";
+      const doc = document.getElementById("rec-doc").value.trim();
+      const text = document.getElementById("rec-items").value.trim();
+      if (!text) return toast("Добавьте позиции", true);
+      let total = 0;
+      text.split("\n").forEach(line => {
+        const parts = line.split(";").map(s => s.trim());
+        if (parts.length < 3) return;
+        const name = parts[0];
+        const qty = parseFloat(parts[1].replace(",","."));
+        const price = parseFloat(parts[2].replace(",","."));
+        if (!name || isNaN(qty) || isNaN(price)) return;
+        const sku = ensureProduct(name);
+        const p = DB.products[sku];
+        const oldQty = getQty(sku,"warehouse") + getQty(sku,"production");
+        const oldVal = p.total_value || 0;
+        const newVal = oldVal + price * qty;
+        const newQty = oldQty + qty;
+        p.avg_cost = newQty > 0 ? newVal / newQty : 0;
+        p.total_value = newVal;
+        DB.stock.warehouse[sku] = getQty(sku,"warehouse") + qty;
+        total += price * qty;
+        DB.movements.push({type:"receipt", sku, name, qty, price, supplier, doc, loc:"warehouse", dt:new Date().toISOString()});
+      });
+      save();
+      document.getElementById("rec-items").value = "";
+      toast("Приход: " + total.toFixed(0) + " ₽");
+      renderHome();
+    }
+
+    function renderTransfer() {
+      const box = document.getElementById("transfer-list");
+      const items = Object.entries(DB.stock.warehouse).filter(([_,q]) => q > 0.001)
+        .map(([sku,q]) => ({sku, qty:q, ...DB.products[sku]}));
+      if (!items.length) { box.innerHTML = '<div class="empty">На складе пусто</div>'; return; }
+      box.innerHTML = items.map(it => `
+        <div class="item-row">
+          <div><div class="item-name">${it.name}</div><div class="item-meta">Склад: ${it.qty} ${it.unit||"шт"}</div></div>
+          <input type="number" id="tr-${it.sku}" placeholder="0" min="0" max="${it.qty}" step="0.01" style="width:90px;margin:0" />
+        </div>`).join("");
+    }
+    function doTransfer() {
+      let count = 0;
+      Object.keys(DB.stock.warehouse).forEach(sku => {
+        const input = document.getElementById("tr-"+sku);
+        if (!input) return;
+        const qty = parseFloat(input.value);
+        if (!qty || qty <= 0) return;
+        const avail = getQty(sku,"warehouse");
+        if (qty > avail) return;
+        DB.stock.warehouse[sku] = avail - qty;
+        DB.stock.production[sku] = getQty(sku,"production") + qty;
+        DB.movements.push({type:"transfer", sku, name:DB.products[sku].name, qty, dt:new Date().toISOString()});
+        count++;
+      });
+      save();
+      toast(count ? "Перемещено: " + count : "Ничего не выбрано");
+      renderTransfer(); renderHome();
+    }
+
+    function productOptions() {
+      return Object.values(DB.products).map(p => '<option value="'+p.sku+'">'+p.name+'</option>').join("");
+    }
+    function addIngRow() {
+      const div = document.createElement("div");
+      div.className = "ing-item";
+      div.innerHTML = '<select class="ing-sku" style="flex:2">'+productOptions()+'</select>' +
+        '<input class="ing-qty" type="number" step="0.01" placeholder="кол-во" style="flex:1;margin:0" />' +
+        '<button type="button" onclick="this.parentElement.remove()">×</button>';
+      document.getElementById("rcp-ings").appendChild(div);
+    }
+    function createRecipe() {
+      const code = document.getElementById("rcp-code").value.trim().toUpperCase();
+      const name = document.getElementById("rcp-name").value.trim();
+      const price = parseFloat(document.getElementById("rcp-price").value);
+      const cat = document.getElementById("rcp-cat").value;
+      if (!code || !name || isNaN(price)) return toast("Заполните код, название и цену", true);
+      const ings = [];
+      document.querySelectorAll("#rcp-ings .ing-item").forEach(row => {
+        const sku = row.querySelector(".ing-sku").value;
+        const qty = parseFloat(row.querySelector(".ing-qty").value);
+        if (sku && qty > 0) ings.push({sku, qty});
+      });
+      if (!ings.length) return toast("Добавьте ингредиенты", true);
+      DB.recipes[code] = {code, name, category:cat, selling_price:price, ingredients:ings};
+      save();
+      toast("Техкарта «" + name + "» создана");
+      document.getElementById("rcp-code").value = "";
+      document.getElementById("rcp-name").value = "";
+      document.getElementById("rcp-price").value = "";
+      document.getElementById("rcp-ings").innerHTML = "";
+      addIngRow();
+      renderRecipes();
+    }
+    function renderRecipes() {
+      const box = document.getElementById("recipes-list");
+      const list = Object.values(DB.recipes);
+      if (!list.length) { box.innerHTML = '<div class="empty">Техкарт нет</div>'; return; }
+      box.innerHTML = list.map(r => {
+        const cost = recipeCost(r.code);
+        const margin = r.selling_price - cost;
+        const pct = r.selling_price ? Math.round(margin/r.selling_price*100) : 0;
+        const ings = r.ingredients.map(i => (DB.products[i.sku]?.name||i.sku)+" "+i.qty).join(", ");
+        return '<div class="item-row" style="flex-direction:column;align-items:flex-start">' +
+          '<div style="width:100%;display:flex;justify-content:space-between"><div class="item-name">'+r.name+'</div><div>'+r.selling_price+' ₽</div></div>' +
+          '<div class="item-meta">Себест. '+cost.toFixed(1)+' · Маржа '+margin.toFixed(1)+' ('+pct+'%)</div>' +
+          '<div class="item-meta">'+ings+'</div></div>';
+      }).join("");
+    }
+
+    function renderSellSelect() {
+      document.getElementById("sell-recipe").innerHTML = Object.values(DB.recipes)
+        .map(r => '<option value="'+r.code+'">'+r.name+' — '+r.selling_price+' ₽</option>').join("");
+    }
+    function doSell() {
+      const code = document.getElementById("sell-recipe").value;
+      const qty = parseFloat(document.getElementById("sell-qty").value) || 1;
+      const room = document.getElementById("sell-room").value.trim() || "Зал";
+      const r = DB.recipes[code];
+      if (!r) return toast("Техкарта не найдена", true);
+      for (const ing of r.ingredients) {
+        if (getQty(ing.sku,"production") < ing.qty*qty - 0.001)
+          return toast("Недостаточно «"+(DB.products[ing.sku]?.name||ing.sku)+"» на производстве", true);
+      }
+      let cost = 0;
+      r.ingredients.forEach(ing => {
+        const need = ing.qty * qty;
+        DB.stock.production[ing.sku] = getQty(ing.sku,"production") - need;
+        cost += (DB.products[ing.sku]?.avg_cost||0) * need;
+      });
+      const revenue = r.selling_price * qty;
+      DB.sales.push({dt:new Date().toISOString(), code, name:r.name, qty, revenue, cost, margin:revenue-cost, room, category:r.category});
+      save();
+      toast("Продано: "+r.name+" × "+qty+" · "+revenue+" ₽");
+      renderHome();
+    }
+
+    function renderStock() {
+      function renderLoc(loc, elId) {
+        const box = document.getElementById(elId);
+        const items = Object.entries(DB.stock[loc]||{}).filter(([_,q])=>q>0.001)
+          .map(([sku,q])=>({sku,qty:q,...DB.products[sku]}));
+        if (!items.length) { box.innerHTML = '<div class="empty">Пусто</div>'; return; }
+        box.innerHTML = items.map(it =>
+          '<div class="item-row"><div><div class="item-name">'+it.name+'</div>' +
+          '<div class="item-meta">'+it.category+' · ср. '+(it.avg_cost||0).toFixed(1)+' ₽</div></div>' +
+          '<div style="font-weight:600">'+it.qty+' '+(it.unit||"шт")+'</div></div>'
+        ).join("");
+      }
+      renderLoc("warehouse","stock-warehouse");
+      renderLoc("production","stock-production");
+    }
+    function renderHome() {
+      const rev = DB.sales.reduce((s,x)=>s+x.revenue,0);
+      const margin = DB.sales.reduce((s,x)=>s+x.margin,0);
+      document.getElementById("stat-revenue").textContent = Math.round(rev);
+      document.getElementById("stat-margin").textContent = Math.round(margin);
+      document.getElementById("stat-wh").textContent = Object.values(DB.stock.warehouse).filter(q=>q>0).length;
+      document.getElementById("stat-prod").textContent = Object.values(DB.stock.production).filter(q=>q>0).length;
+      const recent = DB.sales.slice(-5).reverse();
+      const box = document.getElementById("recent-sales");
+      if (!recent.length) { box.innerHTML = '<div class="empty">Продаж пока нет</div>'; return; }
+      box.innerHTML = recent.map(s =>
+        '<div class="item-row"><div><div class="item-name">'+s.name+' × '+s.qty+'</div>' +
+        '<div class="item-meta">'+s.room+' · '+new Date(s.dt).toLocaleString("ru")+'</div></div>' +
+        '<div style="font-weight:600">'+s.revenue+' ₽</div></div>'
+      ).join("");
+    }
+    function renderAll() { renderHome(); renderRecipes(); renderSellSelect(); renderStock(); }
+
+    function getGhConfig() {
+      const user = document.getElementById("gh-user").value.trim();
+      const repo = document.getElementById("gh-repo").value.trim();
+      const token = document.getElementById("gh-token").value.trim();
+      const path = document.getElementById("gh-path").value.trim() || "data/nightflow.json";
+      if (!user || !repo || !token) { toast("Заполните username, репозиторий и токен", true); return null; }
+      saveGhSettings();
+      return { user, repo, token, path };
+    }
+    async function githubPull() {
+      const cfg = getGhConfig();
+      if (!cfg) return;
+      toast("Загрузка из GitHub...");
+      try {
+        const url = "https://api.github.com/repos/"+cfg.user+"/"+cfg.repo+"/contents/"+cfg.path;
+        const res = await fetch(url, { headers: { "Authorization": "Bearer "+cfg.token, "Accept": "application/vnd.github.v3+json" } });
+        if (!res.ok) { const err = await res.json().catch(()=>({})); throw new Error(err.message || res.statusText); }
+        const data = await res.json();
+        const content = decodeURIComponent(escape(atob(data.content.replace(/\n/g,""))));
+        const parsed = JSON.parse(content);
+        Object.assign(DB, parsed);
+        save(); renderAll();
+        toast("База загружена из GitHub");
+      } catch (e) { toast("Ошибка загрузки: " + e.message, true); }
+    }
+    async function githubPush() {
+      const cfg = getGhConfig();
+      if (!cfg) return;
+      toast("Сохранение в GitHub...");
+      try {
+        let sha = null;
+        const getUrl = "https://api.github.com/repos/"+cfg.user+"/"+cfg.repo+"/contents/"+cfg.path;
+        const getRes = await fetch(getUrl, { headers: { "Authorization": "Bearer "+cfg.token, "Accept": "application/vnd.github.v3+json" } });
+        if (getRes.ok) { const existing = await getRes.json(); sha = existing.sha; }
+        const content = btoa(unescape(encodeURIComponent(JSON.stringify(DB, null, 2))));
+        const body = { message: "NightFlow data sync " + new Date().toISOString(), content: content, branch: "main" };
+        if (sha) body.sha = sha;
+        const res = await fetch(getUrl, {
+          method: "PUT",
+          headers: { "Authorization": "Bearer "+cfg.token, "Accept": "application/vnd.github.v3+json", "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        if (!res.ok) { const err = await res.json().catch(()=>({})); throw new Error(err.message || res.statusText); }
+        toast("База сохранена в GitHub");
+      } catch (e) { toast("Ошибка сохранения: " + e.message, true); }
+    }
+    function exportData() {
+      const blob = new Blob([JSON.stringify(DB, null, 2)], {type:"application/json"});
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "nightflow-data-" + new Date().toISOString().slice(0,10) + ".json";
+      a.click();
+      toast("Файл скачан");
+    }
+    function importData(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          Object.assign(DB, parsed);
+          save(); renderAll();
+          toast("База загружена из файла");
+        } catch (err) { toast("Ошибка файла: " + err.message, true); }
+      };
+      reader.readAsText(file);
+    }
+    load();
+  </script>
+</body>
+</html>
